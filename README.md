@@ -2,9 +2,7 @@
 
 <img src="assets/logo.png" width="300" alt="MONSTRONION HOST PRO">
 
-# 🧅 MONSTRONION HOST
-
-**Your website on the Tor network, one command from your terminal.**
+**Your website on the Tor network one command from your terminal**
 
 ![Python](https://img.shields.io/badge/Python-3.8%2B-blue?style=flat-square&logo=python)
 ![Platform](https://img.shields.io/badge/Platform-Linux-black?style=flat-square&logo=linux)
