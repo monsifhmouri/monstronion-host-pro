@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="assets/logo.png" width="300" alt="MONSTRONION HOST PRO">
+
 # 🧅 MONSTRONION HOST
 
 **Your website on the Tor network, one command from your terminal.**
