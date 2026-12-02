@@ -1,0 +1,7 @@
+:root{--bg:#0d0a14;--card:#171122;--text:#ece8f5;--accent:#a970ff}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--text);font:17px/1.7 system-ui,sans-serif;padding:48px 16px}
+main{max-width:720px;margin:auto}
+h1{color:var(--accent);font-size:2.2rem;margin-bottom:12px}
+section,article{background:var(--card);border:1px solid #2b2040;border-radius:12px;padding:22px;margin-top:18px}
+h2{font-size:1.2rem;margin-bottom:6px}

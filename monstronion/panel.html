@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MONSTRONION Panel</title>
+<style>
+:root{--bg:#0b0812;--card:#151020;--line:#2a2040;--text:#ece8f5;--mute:#9a90b0;--accent:#a970ff;--on:#37d399;--wait:#f5b942;--off:#6b6280}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.6 ui-monospace,Menlo,Consolas,monospace;padding:32px 16px}
+main{max-width:860px;margin:auto}
+h1{color:var(--accent);font-size:1.5rem;letter-spacing:3px}
+.sub,.mute{color:var(--mute)}
+#msg{color:var(--wait);min-height:26px;margin:10px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:14px}
+.head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.name{font-size:1.15rem;font-weight:700}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-inline-end:8px;background:var(--off)}
+.on .dot{background:var(--on);box-shadow:0 0 10px var(--on)}
+.wait .dot{background:var(--wait)}
+.onion{word-break:break-all;background:var(--bg);border-radius:8px;padding:8px 10px;margin:10px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+button,select{font:inherit;color:var(--text);background:transparent;border:1px solid var(--line);border-radius:8px;padding:6px 14px;cursor:pointer}
+button:hover,button:focus-visible{border-color:var(--accent)}
+select option{background:var(--card)}
+pre{background:var(--bg);border-radius:8px;padding:10px;margin-top:10px;overflow:auto;max-height:240px;font-size:12px}
+</style>
+</head>
+<body>
+<main>
+<h1>MONSTRONION HOST</h1>
+<p class="sub">Control panel &middot; by Monsif Hmouri</p>
+<p id="msg" role="status"></p>
+<div id="sites"></div>
+</main>
+<script>
+"use strict";
+const token = location.hash.slice(1);
+const open = {};        // site name -> log lines
+const durations = {};   // site name -> selected duration
+const msg = document.getElementById("msg");
+
+async function api(path, body) {
+  const options = {headers: {"X-Token": token}};
+  if (body) { options.method = "POST"; options.body = JSON.stringify(body); }
+  const response = await fetch(path, options);
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error);
+  return data;
+}
+
+function el(tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+}
+
+function button(label, action) {
+  const node = el("button", label);
+  node.onclick = async () => {
+    try { msg.textContent = ""; await action(); await refresh(); }
+    catch (error) { msg.textContent = error.message; }
+  };
+  return node;
+}
+
+function time(seconds) {
+  const h = Math.floor(seconds / 3600), m = Math.floor(seconds % 3600 / 60);
+  return h ? h + "h " + m + "m" : m + "m " + Math.floor(seconds % 60) + "s";
+}
+
+function card(site) {
+  const live = site.running && site.bootstrap >= 100;
+  const box = el("section", undefined, "card " + (live ? "on" : site.running ? "wait" : ""));
+  const head = el("div", undefined, "head");
+  const title = el("div", undefined, "name");
+  title.append(el("span", undefined, "dot"), site.name);
+  let state = live ? "online" : site.running ? "connecting " + site.bootstrap + "%" : "offline";
+  if (site.uptime !== null) state += " · up " + time(site.uptime);
+  if (site.remaining !== null) state += " · " + time(site.remaining) + " left";
+  if (site.service) state += " · 24/7 service";
+  head.append(title, el("span", state, "mute"));
+  box.append(head, el("div", site.source, "mute"));
+  box.append(el("div", site.onion || "Address appears after the first start", "onion"));
+  if (!site.running && site.message) box.append(el("div", site.message, "mute"));
+
+  const row = el("div", undefined, "row");
+  if (!site.service) {
+    if (site.running) {
+      row.append(button("Stop", () => api("/api/stop", {name: site.name})));
+    } else {
+      const select = el("select");
+      select.setAttribute("aria-label", "Run duration");
+      for (const value of ["forever", "1h", "6h", "24h", "7d"]) select.append(new Option(value, value));
+      select.value = durations[site.name] || "forever";
+      select.onchange = () => { durations[site.name] = select.value; };
+      row.append(select, button("Start", () => api("/api/start", {name: site.name, duration: select.value})));
+    }
+  }
+  if (site.onion) row.append(button("Copy address", async () => {
+    await navigator.clipboard.writeText("http://" + site.onion);
+    msg.textContent = "Copied. Open it in Tor Browser.";
+  }));
+  row.append(button(site.name in open ? "Hide log" : "Log", async () => {
+    if (site.name in open) delete open[site.name];
+    else open[site.name] = [];
+  }));
+  box.append(row);
+  if (site.name in open) box.append(el("pre", open[site.name].join("\n") || "Empty"));
+  return box;
+}
+
+async function refresh() {
+  const sites = await api("/api/sites");
+  for (const name of Object.keys(open)) {
+    open[name] = (await api("/api/log?name=" + encodeURIComponent(name))).lines;
+  }
+  if (document.activeElement && document.activeElement.tagName === "SELECT") return;
+  const list = document.getElementById("sites");
+  list.replaceChildren(...sites.map(card));
+  if (!sites.length) list.append(el("p", "No sites yet. In the terminal run: monstronion add mysite --dir ./folder", "mute"));
+}
+
+function tick() {
+  refresh().catch(error => { msg.textContent = error.message; }).finally(() => setTimeout(tick, 3000));
+}
+tick();
+</script>
+</body>
+</html>

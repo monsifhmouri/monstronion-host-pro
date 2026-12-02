@@ -1,0 +1,14 @@
+#!/usr/bin/env python3
+"""Launcher: runs MONSTRONION HOST from wherever the project is installed."""
+
+import sys
+from pathlib import Path
+
+if sys.version_info < (3, 8):
+    sys.exit("Python 3.8 or newer is required.")
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from monstronion.cli import main  # noqa: E402
+
+sys.exit(main())
